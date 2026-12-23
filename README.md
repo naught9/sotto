@@ -91,5 +91,5 @@ Config file (optional): `~/.config/sotto/config.json`
 | `Enter` | Activate focused control · Play selected item |
 | `[` / `]` | Seek -5s / +5s |
 | `/` | Filter the current list in Browse · Global search in Listen or Search |
-| `r` | Refresh |
+| `r` | Refresh and retry missing cover art (two automatic retries per track) |
 | `q` / `Ctrl+C` | Quit |

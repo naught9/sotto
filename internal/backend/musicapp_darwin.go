@@ -65,6 +65,7 @@ type MusicApp struct {
 	mu           sync.Mutex
 	lastTrackKey string
 	lastArtwork  image.Image
+	artAttempts  ArtworkAttempts
 	index        *musicLibraryIndex
 	indexMu      sync.Mutex
 	indexLoading bool
@@ -341,31 +342,50 @@ func (m *MusicApp) resolveQueue(cur model.Track) ([]model.Track, string) {
 	return rem, "From " + match.Title
 }
 
+// ResetArtworkAttempts lets a manual refresh retry a missing cover.
+func (m *MusicApp) ResetArtworkAttempts() {
+	m.mu.Lock()
+	m.artAttempts = ArtworkAttempts{}
+	m.mu.Unlock()
+}
+
 func (m *MusicApp) currentArtwork(ctx context.Context, trackID string) image.Image {
 	if trackID == "" {
 		return nil
 	}
 	m.mu.Lock()
 	if m.lastTrackKey == trackID {
+		m.artAttempts = ArtworkAttempts{}
 		img := m.lastArtwork
 		m.mu.Unlock()
 		return img
 	}
+	allowed := m.artAttempts.Allow(trackID, time.Now())
 	m.mu.Unlock()
+	if !allowed {
+		return nil
+	}
 
-	tmp := filepath.Join(os.TempDir(), "sotto-artwork.img")
+	dir, err := os.MkdirTemp("", "sotto-art-*")
+	if err != nil {
+		return nil
+	}
+	defer os.RemoveAll(dir)
+	tmp := filepath.Join(dir, "cover.img")
 	as := fmt.Sprintf(`
 tell application "Music"
+	if persistent ID of current track is not %[1]q then return "changed"
 	if exists (artwork 1 of current track) then
 		set artData to raw data of artwork 1 of current track
-		set f to open for access (POSIX file %q) with write permission
+		if persistent ID of current track is not %[1]q then return "changed"
+		set f to open for access (POSIX file %[2]q) with write permission
 		set eof f to 0
 		write artData to f
 		close access f
 		return "ok"
 	end if
 	return "none"
-end tell`, tmp)
+end tell`, trackID, tmp)
 	out, err := runAppleScript(ctx, as)
 	if err != nil || strings.TrimSpace(out) != "ok" {
 		return nil

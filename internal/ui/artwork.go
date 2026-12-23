@@ -17,10 +17,11 @@ import (
 )
 
 type artCache struct {
-	mu      sync.Mutex
-	images  map[string]image.Image
-	pending map[string]bool
-	client  *http.Client
+	mu       sync.Mutex
+	images   map[string]image.Image
+	pending  map[string]bool
+	attempts backend.ArtworkAttempts
+	client   *http.Client
 }
 
 func newArtCache() *artCache {
@@ -48,7 +49,13 @@ func (c *artCache) get(url string) image.Image {
 	return nil
 }
 
-func (c *artCache) markPending(url string) bool {
+func (c *artCache) resetAttempts() {
+	c.mu.Lock()
+	c.attempts = backend.ArtworkAttempts{}
+	c.mu.Unlock()
+}
+
+func (c *artCache) markPending(trackID, url string) bool {
 	if url == "" || strings.HasPrefix(url, "demo://") {
 		return false
 	}
@@ -57,7 +64,7 @@ func (c *artCache) markPending(url string) bool {
 	if _, ok := c.images[url]; ok {
 		return false
 	}
-	if c.pending[url] {
+	if c.pending[url] || !c.attempts.Allow(trackID+"\x00"+url, time.Now()) {
 		return false
 	}
 	c.pending[url] = true

@@ -193,8 +193,8 @@ func (a *App) fetchStateCmd() tea.Cmd {
 	}
 }
 
-func (a *App) fetchArtCmd(url string) tea.Cmd {
-	if !a.art.markPending(url) {
+func (a *App) fetchArtCmd(trackID, url string) tea.Cmd {
+	if !a.art.markPending(trackID, url) {
 		return nil
 	}
 	return func() tea.Msg {
@@ -319,6 +319,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.statusErr = ""
 		}
 		if msg.state.Track != nil && (a.state.Track == nil || a.state.Track.ID != msg.state.Track.ID) {
+			a.art.resetAttempts()
 			a.queueCursor, a.queueScroll = 0, 0
 		}
 		a.state = msg.state
@@ -328,13 +329,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.queueCursor >= len(a.state.Queue) && len(a.state.Queue) > 0 {
 			a.queueCursor = len(a.state.Queue) - 1
 		}
-		var cmds []tea.Cmd
-		if a.state.Track != nil && a.state.Track.ArtworkURL != "" {
-			if cmd := a.fetchArtCmd(a.state.Track.ArtworkURL); cmd != nil {
-				cmds = append(cmds, cmd)
-			}
+		if tr := a.state.Track; tr != nil && a.state.Artwork == nil {
+			return a, a.fetchArtCmd(tr.ID, tr.ArtworkURL)
 		}
-		return a, tea.Batch(cmds...)
+		return a, nil
 
 	case artworkMsg:
 		// Art cache already populated; next View() will pick it up.
@@ -688,6 +686,10 @@ func (a *App) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "-":
 		return a, a.changeVolume(-0.05)
 	case "r":
+		a.art.resetAttempts()
+		if ref, ok := a.backend.(interface{ ResetArtworkAttempts() }); ok {
+			ref.ResetArtworkAttempts()
+		}
 		if a.mode == viewBrowse {
 			if ref, ok := a.backend.(backend.Refresher); ok {
 				ref.InvalidateCache()

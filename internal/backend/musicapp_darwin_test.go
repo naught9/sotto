@@ -5,6 +5,8 @@ package backend
 import (
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -170,5 +172,44 @@ func TestMusicAcknowledgementWithoutPlayback(t *testing.T) {
 	}
 	if err := m.PlayItem(t.Context(), model.BrowseItem{Track: &tr}); err == nil {
 		t.Fatal("standalone track did not require confirmation")
+	}
+}
+
+func TestMusicAppDelayedCover(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	t.Setenv("ART_TEST", dir)
+	stub := `#!/bin/sh
+echo attempt >> "$ART_TEST/log"
+case "$(/usr/bin/wc -l < "$ART_TEST/log")" in
+  *1) echo none; exit 0;;
+esac
+path=$(echo "$2" | /usr/bin/sed -n 's/.*POSIX file "\([^"]*\)".*/\1/p')
+/bin/cp "$ART_TEST/cover.png" "$path"
+echo ok`
+	if err := os.WriteFile(filepath.Join(dir, "osascript"), []byte(stub), 0700); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Create(filepath.Join(dir, "cover.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	m := NewMusicApp()
+	ctx := t.Context()
+	if m.currentArtwork(ctx, "one") != nil || m.currentArtwork(ctx, "one") != nil {
+		t.Fatal("expected cover to be pending")
+	}
+	m.artAttempts.next = time.Time{}
+	img := m.currentArtwork(ctx, "one")
+	if img == nil || m.currentArtwork(ctx, "one") != img {
+		t.Fatal("expected second attempt to cache the cover")
+	}
+	log, err := os.ReadFile(filepath.Join(dir, "log"))
+	if err != nil || strings.Count(string(log), "attempt") != 2 {
+		t.Fatalf("attempts: %q, %v", log, err)
 	}
 }
