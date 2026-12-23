@@ -101,12 +101,7 @@ func (a *App) player(f *frame, r rect) {
 		a.timeline(f, rect{r.x, y, r.w, 1})
 		y++
 	}
-	// Use the spare row above the shortcuts without shrinking the cover.
-	if a.icons.native && a.icons.ink != nil && r.w >= 30 && y+2 <= a.height-1 {
-		a.graphicControls(f, rect{r.x, y, r.w, 2})
-	} else {
-		a.controls(f, rect{r.x, y, r.w, 1}, false)
-	}
+	a.controls(f, rect{r.x, y, r.w, 1}, false)
 }
 
 func (a *App) timeline(f *frame, r rect) {
@@ -141,22 +136,23 @@ func (a *App) controls(f *frame, r rect, mini bool) {
 	if a.state.Status == model.StatusPlaying {
 		play = "⏸"
 	}
-	vol := fmt.Sprintf("%d%%", int(a.state.Volume*100+0.5))
+	graphics := !mini && r.w >= 30 && r.y < a.height-1 && a.icons.native && a.icons.ink != nil
+	vol := fmt.Sprintf("%d%%", int(min(1.0, max(0.0, a.state.Volume))*100+0.5))
+	// Reserve the widest label so volume changes never move the buttons.
+	volSpace := len("100%")
 	if r.w >= 27 {
-		vol = "vol " + vol
-	}
-	if a.state.Volume == 0 {
-		vol = "mute"
-	}
-	if r.w < 14 {
+		vol = "vol: " + vol
+		volSpace = len("vol: 100%")
+	} else if r.w < 14 {
 		vol = "♪"
+		volSpace = 1
 	}
 	shuffle := "⇄"
 	if a.state.Shuffle && r.w >= 20 {
 		shuffle += "·"
 	}
 	spacing := min(2, max(0, (r.w-15)/5))
-	if mini {
+	if mini || (r.w >= 26 && r.w < 32) {
 		spacing = 1
 	}
 	pad := spaces(spacing)
@@ -171,8 +167,18 @@ func (a *App) controls(f *frame, r rect, mini bool) {
 	}
 	transport := []string{pad + prev + pad, pad + play + pad, pad + next + pad}
 	tw := width(strings.Join(transport, ""))
+	if graphics {
+		tw = 3 * buttonWidth
+	}
 	x := r.x
 	draw := func(idx controlIndex, label string) {
+		focused := !mini && !a.queueFocused() && idx == a.ctrlCursor
+		if graphics && idx != ctrlVolume {
+			a.graphicButton(f, x, r.y, idx, focused)
+			f.hit(rect{x, r.y, buttonWidth, 1}, clickControl, int(idx))
+			x += buttonWidth
+			return
+		}
 		style := t.Text
 		if idx == ctrlShuffle || idx == ctrlVolume {
 			style = t.Muted
@@ -180,7 +186,7 @@ func (a *App) controls(f *frame, r rect, mini bool) {
 		if idx == ctrlPlayPause || (idx == ctrlShuffle && a.state.Shuffle) {
 			style = t.Bold
 		}
-		if !mini && !a.queueFocused() && idx == a.ctrlCursor {
+		if focused {
 			style = t.ActiveTab
 		}
 		w := min(width(label), r.x+r.w-x)
@@ -193,7 +199,7 @@ func (a *App) controls(f *frame, r rect, mini bool) {
 	}
 	if !mini {
 		draw(ctrlShuffle, shuffle)
-		x = max(x, min(r.x+(r.w-tw)/2, r.x+r.w-width(vol)-tw-1))
+		x = max(x, min(r.x+(r.w-tw)/2, r.x+r.w-volSpace-tw-1))
 	}
 	for i, label := range transport {
 		draw(ctrlPrev+controlIndex(i), label)

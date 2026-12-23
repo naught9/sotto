@@ -2,7 +2,7 @@
 
 A compact, cross-platform terminal player for Apple Music built with Go and [Bubble Tea v2](https://github.com/charmbracelet/bubbletea).
 
-Sotto fits in a split pane or a full terminal window. It uses your terminal's colors and renders cover art with Kitty graphics, iTerm2, Sixel, or half blocks. In terminals like Rex that report graphics support and foreground color, the transport buttons use two rows with centered icons. Narrow panes and text-only terminals get compact controls.
+Sotto fits in a split pane or a full terminal window. It uses your terminal's colors and renders cover art with Kitty graphics, iTerm2, Sixel, or half blocks. In terminals like Rex that report graphics support and foreground color, the transport buttons use centered icons on the same line as the volume readout. Narrow panes and text-only terminals get compact controls.
 
 ![Listen view in a sample terminal palette](docs/listen.png)
 

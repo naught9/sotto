@@ -1,11 +1,9 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 	"math"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/naught9/sotto/internal/model"
@@ -25,63 +23,43 @@ type button struct {
 	on      bool // pause instead of play, or shuffle enabled
 }
 
-func (a *App) graphicControls(f *frame, r rect) {
-	// Keep all targets two rows high. Only the space between them grows.
-	centers := []int{3, r.w/2 - 6, r.w / 2, r.w/2 + 6}
-	selected := !a.queueFocused()
-	for i, center := range centers {
-		idx := controlIndex(i)
-		key := button{control: idx, focused: selected && a.ctrlCursor == idx}
-		key.on = idx == ctrlShuffle && a.state.Shuffle || idx == ctrlPlayPause && a.state.Status == model.StatusPlaying
-		if a.icons.cache == nil {
-			a.icons.cache = make(map[button]*image.NRGBA)
-		}
-		img := a.icons.cache[key]
-		if img == nil {
-			img = key.render(a.icons.ink)
-			a.icons.cache[key] = img
-		}
-		x := r.x + center - 3
-		f.images = append(f.images, tea.Image{Image: img, X: x, Y: r.y, Width: 6, Height: 2})
-		f.hit(rect{x, r.y, 6, 2}, clickControl, i)
-	}
+// A five-cell target leaves room for the volume readout even at 100%.
+const buttonWidth = 5
 
-	x := r.x + r.w - 6
-	level := min(1.0, max(0.0, a.state.Volume))
-	label := fmt.Sprintf("%3d%%", int(level*100+0.5))
-	if level == 0 {
-		label = "mute"
+func (a *App) graphicButton(f *frame, x, y int, idx controlIndex, focused bool) {
+	key := button{control: idx, focused: focused}
+	key.on = idx == ctrlShuffle && a.state.Shuffle || idx == ctrlPlayPause && a.state.Status == model.StatusPlaying
+	if a.icons.cache == nil {
+		a.icons.cache = make(map[button]*image.NRGBA)
 	}
-	style := a.theme.Text
-	if selected && a.ctrlCursor == ctrlVolume {
-		style = a.theme.ActiveTab
+	img := a.icons.cache[key]
+	if img == nil {
+		img = key.render(a.icons.ink)
+		a.icons.cache[key] = img
 	}
-	f.put(x, r.y, style.Render(" "+label+" "))
-	n := int(level*6 + 0.5)
-	f.put(x, r.y+1, a.theme.Text.Render(strings.Repeat("▔", n))+a.theme.Dim.Render(strings.Repeat("▔", 6-n)))
-	f.hit(rect{x, r.y, 6, 2}, clickControl, int(ctrlVolume))
+	f.images = append(f.images, tea.Image{Image: img, X: x, Y: y, Width: buttonWidth, Height: 1})
 }
 
-// A 36×24 coordinate system centered on (0,0), rasterized at 4×. Equal
-// padding on both axes is independent of the font's baseline or glyphs.
+// One terminal row is roughly two cells tall. Center the drawing on
+// the image midpoint, independent of the font's baseline.
 func (b button) render(ink color.Color) *image.NRGBA {
 	const scale = 4
-	img := image.NewNRGBA(image.Rect(0, 0, 36*scale, 24*scale))
+	img := image.NewNRGBA(image.Rect(0, 0, buttonWidth*10*scale, 20*scale))
 	c := color.NRGBAModel.Convert(ink).(color.NRGBA)
 	if b.control == ctrlShuffle && !b.focused && !b.on {
 		c.A = 170
 	}
 	for j := range img.Bounds().Dy() {
-		y := (float64(j)+0.5)/scale - 12
+		y := (float64(j) + 0.5 - float64(img.Bounds().Dy())/2) / scale
 		for i := range img.Bounds().Dx() {
-			x := (float64(i)+0.5)/scale - 18
+			x := (float64(i) + 0.5 - float64(img.Bounds().Dx())/2) / scale
 			mark := b.contains(x, y)
-			if b.control == ctrlShuffle && b.on && math.Hypot(x, y-9) < 1.35 {
+			if b.control == ctrlShuffle && b.on && math.Hypot(x, y-7.5) < 1.25 {
 				mark = true
 			}
 			if b.focused {
 				// Invert inside a rounded focus plate.
-				mark = !mark && math.Hypot(max(math.Abs(x)-11, 0), max(math.Abs(y)-7, 0)) <= 4
+				mark = !mark && math.Hypot(max(math.Abs(x)-17, 0), max(math.Abs(y)-6, 0)) <= 4
 			}
 			if mark {
 				img.SetNRGBA(i, j, c)
