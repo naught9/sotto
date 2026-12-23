@@ -114,7 +114,10 @@ if (!app.running()) {
   if (state === "playing" || state === "paused") {
     try {
       const t = app.currentTrack;
+      let albumArtist = "";
+      try { albumArtist = String(t.albumArtist() || ""); } catch (e) {}
       out.track = {
+        albumArtist,
         id: String(t.persistentID()),
         name: String(t.name()),
         artist: String(t.artist()),
@@ -139,13 +142,14 @@ if (!app.running()) {
 		Shuffle  bool    `json:"shuffle"`
 		Position float64 `json:"position"`
 		Track    *struct {
-			ID         string  `json:"id"`
-			Name       string  `json:"name"`
-			Artist     string  `json:"artist"`
-			Album      string  `json:"album"`
-			Duration   float64 `json:"duration"`
-			SampleRate int     `json:"sampleRate"`
-			BitRate    int     `json:"bitRate"`
+			ID          string  `json:"id"`
+			Name        string  `json:"name"`
+			Artist      string  `json:"artist"`
+			AlbumArtist string  `json:"albumArtist"`
+			Album       string  `json:"album"`
+			Duration    float64 `json:"duration"`
+			SampleRate  int     `json:"sampleRate"`
+			BitRate     int     `json:"bitRate"`
 		} `json:"track"`
 	}
 	if err := json.Unmarshal([]byte(raw), &resp); err != nil {
@@ -178,14 +182,15 @@ if (!app.running()) {
 			q = "ALAC"
 		}
 		t := model.Track{
-			ID:        resp.Track.ID,
-			Kind:      "library-songs",
-			Title:     resp.Track.Name,
-			Artist:    resp.Track.Artist,
-			Album:     resp.Track.Album,
-			Duration:  time.Duration(resp.Track.Duration * float64(time.Second)),
-			Quality:   q,
-			IsLibrary: true,
+			ID:          resp.Track.ID,
+			Kind:        "library-songs",
+			Title:       resp.Track.Name,
+			Artist:      resp.Track.Artist,
+			AlbumArtist: resp.Track.AlbumArtist,
+			Album:       resp.Track.Album,
+			Duration:    time.Duration(resp.Track.Duration * float64(time.Second)),
+			Quality:     q,
+			IsLibrary:   true,
 		}
 		st.Track = &t
 		st.Duration = t.Duration

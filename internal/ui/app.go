@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"image"
 	"strings"
 	"time"
 
@@ -45,11 +44,8 @@ type (
 		state model.PlaybackState
 		err   error
 	}
-	artworkMsg struct {
-		url string
-		img image.Image
-	}
-	browseMsg struct {
+	artworkMsg struct{}
+	browseMsg  struct {
 		request int
 		tab     browseTab
 		items   []model.BrowseItem
@@ -193,18 +189,29 @@ func (a *App) fetchStateCmd() tea.Cmd {
 	}
 }
 
-func (a *App) fetchArtCmd(trackID, url string) tea.Cmd {
-	if !a.art.markPending(trackID, url) {
+func (a *App) artworkKey(tr model.Track) string {
+	if tr.ArtworkURL != "" {
+		return tr.ArtworkURL
+	}
+	if _, ok := a.backend.(backend.AlbumCoverSource); ok {
+		return backend.AlbumCoverKey(tr)
+	}
+	return ""
+}
+
+func (a *App) fetchArtCmd(tr model.Track) tea.Cmd {
+	key := a.artworkKey(tr)
+	if !a.art.markPending(tr.ID, key) {
 		return nil
 	}
+	source, _ := a.backend.(backend.AlbumCoverSource)
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
-		img, err := a.art.fetch(ctx, url)
-		if err != nil {
+		if err := a.art.fetch(ctx, key, tr, source); err != nil {
 			return nil
 		}
-		return artworkMsg{url: url, img: img}
+		return artworkMsg{}
 	}
 }
 
@@ -330,7 +337,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.queueCursor = len(a.state.Queue) - 1
 		}
 		if tr := a.state.Track; tr != nil && a.state.Artwork == nil {
-			return a, a.fetchArtCmd(tr.ID, tr.ArtworkURL)
+			return a, a.fetchArtCmd(*tr)
 		}
 		return a, nil
 

@@ -27,6 +27,12 @@ Open an album and choose a song to start there and continue in album order. To s
 - **Cider:** Album playback and queue jumps use the [v2 playback](https://taproom.cider.sh/docs/api/playback/) and [queue](https://taproom.cider.sh/docs/api/queue/) endpoints. Cider loads the collection first, so you may briefly hear the first song before the selected track starts.
 - **Demo:** Open *Deepwater / Gauze* and select *Gauze* to try starting midway through an album.
 
+### Missing cover art
+
+On macOS, Sotto prefers the current track’s embedded artwork. If it’s missing, Sotto checks its album cache and looks for artwork from the same album and artist in your Music library. If neither has a cover, Sotto sends **only the artist and album names** as search terms to Apple’s iTunes Search API and downloads artwork for a matching album. Set `SOTTO_CATALOG_ART=0` to disable these online lookups.
+
+Fallback covers are cached in `~/Library/Caches/sotto/covers/`. Delete this directory to clear the disk cache. Press `r` to retry missing artwork.
+
 ## Backends
 
 Sotto controls playback in another app. Audio quality depends on that app, your settings, and the recording. The quality label uses available track metadata, not a measurement of the output.

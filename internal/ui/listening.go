@@ -239,9 +239,10 @@ func (a *App) currentCoverImage() (image.Image, string) {
 		}
 		return a.state.Artwork, key
 	}
-	if a.state.Track != nil && a.state.Track.ArtworkURL != "" {
-		if img := a.art.get(a.state.Track.ArtworkURL); img != nil {
-			return img, "art-" + a.state.Track.ArtworkURL
+	if a.state.Track != nil {
+		key := a.artworkKey(*a.state.Track)
+		if img := a.art.get(key); img != nil {
+			return img, "art-" + key
 		}
 	}
 	return nil, ""

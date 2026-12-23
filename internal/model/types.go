@@ -7,15 +7,16 @@ import (
 
 // Track represents a playable song from any backend.
 type Track struct {
-	ID         string
-	Kind       string // e.g. "songs", "library-songs"
-	Title      string
-	Artist     string
-	Album      string
-	Duration   time.Duration
-	ArtworkURL string
-	Quality    string // e.g. "256", "ALAC", "Lossless"
-	IsLibrary  bool
+	ID          string
+	Kind        string // e.g. "songs", "library-songs"
+	Title       string
+	Artist      string
+	AlbumArtist string
+	Album       string
+	Duration    time.Duration
+	ArtworkURL  string
+	Quality     string // e.g. "256", "ALAC", "Lossless"
+	IsLibrary   bool
 }
 
 // Collection represents an album or playlist shown in Browse view.

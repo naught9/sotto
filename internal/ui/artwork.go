@@ -14,14 +14,16 @@ import (
 	"time"
 
 	"github.com/naught9/sotto/internal/backend"
+	"github.com/naught9/sotto/internal/model"
 )
 
 type artCache struct {
-	mu       sync.Mutex
-	images   map[string]image.Image
-	pending  map[string]bool
-	attempts backend.ArtworkAttempts
-	client   *http.Client
+	mu        sync.Mutex
+	images    map[string]image.Image
+	pending   map[string]bool
+	attempts  backend.ArtworkAttempts
+	albumKeys []string
+	client    *http.Client
 }
 
 func newArtCache() *artCache {
@@ -32,18 +34,18 @@ func newArtCache() *artCache {
 	}
 }
 
-func (c *artCache) get(url string) image.Image {
-	if url == "" {
+func (c *artCache) get(key string) image.Image {
+	if key == "" {
 		return nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if img, ok := c.images[url]; ok {
+	if img, ok := c.images[key]; ok {
 		return img
 	}
-	if strings.HasPrefix(url, "demo://") {
-		img := backend.GenerateDemoArt(url, 240)
-		c.images[url] = img
+	if strings.HasPrefix(key, "demo://") {
+		img := backend.GenerateDemoArt(key, 240)
+		c.images[key] = img
 		return img
 	}
 	return nil
@@ -55,19 +57,19 @@ func (c *artCache) resetAttempts() {
 	c.mu.Unlock()
 }
 
-func (c *artCache) markPending(trackID, url string) bool {
-	if url == "" || strings.HasPrefix(url, "demo://") {
+func (c *artCache) markPending(trackID, key string) bool {
+	if key == "" || strings.HasPrefix(key, "demo://") {
 		return false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, ok := c.images[url]; ok {
+	if _, ok := c.images[key]; ok {
 		return false
 	}
-	if c.pending[url] || !c.attempts.Allow(trackID+"\x00"+url, time.Now()) {
+	if c.pending[key] || !c.attempts.Allow(trackID+"\x00"+key, time.Now()) {
 		return false
 	}
-	c.pending[url] = true
+	c.pending[key] = true
 	return true
 }
 
@@ -75,12 +77,37 @@ func errHTTPStatus(code int) error {
 	return fmt.Errorf("artwork HTTP %d", code)
 }
 
-func (c *artCache) fetch(ctx context.Context, url string) (image.Image, error) {
+func (c *artCache) fetch(ctx context.Context, key string, tr model.Track, source backend.AlbumCoverSource) error {
 	defer func() {
 		c.mu.Lock()
-		delete(c.pending, url)
+		delete(c.pending, key)
 		c.mu.Unlock()
 	}()
+	var img image.Image
+	var err error
+	if source != nil && tr.ArtworkURL == "" {
+		img, err = source.AlbumCover(ctx, tr)
+	} else {
+		img, err = c.download(ctx, tr.ArtworkURL)
+	}
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	// Keep a small hot set of decoded album covers; older ones remain on disk.
+	if tr.ArtworkURL == "" {
+		if len(c.albumKeys) >= 16 {
+			delete(c.images, c.albumKeys[0])
+			c.albumKeys = c.albumKeys[1:]
+		}
+		c.albumKeys = append(c.albumKeys, key)
+	}
+	c.images[key] = img
+	c.mu.Unlock()
+	return nil
+}
+
+func (c *artCache) download(ctx context.Context, url string) (image.Image, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -101,8 +128,5 @@ func (c *artCache) fetch(ctx context.Context, url string) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	c.images[url] = img
-	c.mu.Unlock()
 	return img, nil
 }
