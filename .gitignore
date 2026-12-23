@@ -1,0 +1,14 @@
+# Local builds
+/sotto
+/sotto.exe
+/bin/
+*.test
+*.prof
+coverage.out
+
+# Local configuration and credentials
+/config.json
+/sotto.json
+.env
+.env.*
+.DS_Store
