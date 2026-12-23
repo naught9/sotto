@@ -105,29 +105,44 @@ func (a *App) player(f *frame, r rect) {
 }
 
 func (a *App) timeline(f *frame, r rect) {
-	t := a.theme
-	elapsed := model.FormatDuration(a.state.Position)
-	remaining := "−" + model.FormatDuration(a.state.Remaining())
-	if a.state.Duration <= 0 {
-		remaining = "–:––"
+	if r.w <= 0 {
+		return
 	}
-	if r.w >= width(elapsed+remaining)+8 {
-		f.put(r.x, r.y, t.Muted.Render(elapsed))
-		r.x += width(elapsed) + 1
-		r.w -= width(elapsed+remaining) + 2
-	} else {
-		remaining = ""
-	}
+	total := "-:--"
+	pos := a.state.Position
 	if a.state.Duration > 0 {
-		pos := int(a.state.Progress()*float64(r.w-1) + 0.5)
-		f.put(r.x, r.y, t.Text.Render(strings.Repeat("━", pos)+"●")+t.Dim.Render(strings.Repeat("─", r.w-pos-1)))
+		total = model.FormatDuration(a.state.Duration)
+		pos = min(pos, a.state.Duration)
 		f.hit(r, clickSeek, 0)
-	} else {
-		f.put(r.x, r.y, t.Dim.Render(strings.Repeat("─", r.w)))
 	}
-	if remaining != "" {
-		f.put(r.x+r.w+1, r.y, t.Muted.Render(remaining))
+	elapsed := model.FormatDuration(pos)
+	label := elapsed + " / " + total
+	if len(label) > r.w {
+		label = elapsed
 	}
+	if len(label) > r.w {
+		label = ""
+	}
+
+	// The label is ASCII, so each byte occupies exactly one terminal cell.
+	left := (r.w - len(label)) / 2
+	right := left + len(label)
+	line := spaces(left) + label + spaces(r.w-right)
+
+	// Use eighth-cell steps in the margins. Over text, switch the ink
+	// one character at a time rather than obscuring a digit with a block.
+	units := int(a.state.Progress() * float64(r.w*8))
+	fill, part := units/8, units%8
+	t := a.theme
+	if part != 0 && (fill < left || fill >= right) {
+		edge := string([]rune(" ▏▎▍▌▋▊▉")[part])
+		f.put(r.x, r.y, t.Played.Render(line[:fill])+t.Edge.Render(edge)+t.Unplayed.Render(line[fill+1:]))
+		return
+	}
+	if part >= 4 {
+		fill++
+	}
+	f.put(r.x, r.y, t.Played.Render(line[:fill])+t.Unplayed.Render(line[fill:]))
 }
 
 func (a *App) controls(f *frame, r rect, mini bool) {
@@ -136,7 +151,7 @@ func (a *App) controls(f *frame, r rect, mini bool) {
 	if a.state.Status == model.StatusPlaying {
 		play = "⏸"
 	}
-	graphics := !mini && r.w >= 30 && r.y < a.height-1 && a.icons.native && a.icons.ink != nil
+	graphics := !mini && r.w >= 30 && r.y < a.height-1 && a.icons.native && a.theme.foreground != nil
 	vol := fmt.Sprintf("%d%%", int(min(1.0, max(0.0, a.state.Volume))*100+0.5))
 	// Reserve the widest label so volume changes never move the buttons.
 	volSpace := len("100%")

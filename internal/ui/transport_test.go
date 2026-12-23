@@ -86,7 +86,7 @@ func TestPauseCenteredInFocusPlate(t *testing.T) {
 
 func TestInlineVolume(t *testing.T) {
 	a := demoApp(t)
-	a.icons.ink = color.White
+	a.theme.foreground = color.White
 	a.listenFocus = focusControls
 	a.ctrlCursor = ctrlVolume
 	for _, native := range []bool{false, true} {

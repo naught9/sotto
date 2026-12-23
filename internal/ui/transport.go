@@ -13,7 +13,6 @@ import (
 // the cutout in the focused button) reveal the actual terminal background.
 type transportIcons struct {
 	native bool
-	ink    color.Color
 	cache  map[button]*image.NRGBA
 }
 
@@ -34,7 +33,7 @@ func (a *App) graphicButton(f *frame, x, y int, idx controlIndex, focused bool) 
 	}
 	img := a.icons.cache[key]
 	if img == nil {
-		img = key.render(a.icons.ink)
+		img = key.render(a.theme.foreground)
 		a.icons.cache[key] = img
 	}
 	f.images = append(f.images, tea.Image{Image: img, X: x, Y: y, Width: buttonWidth, Height: 1})

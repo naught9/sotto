@@ -167,6 +167,7 @@ func (a *App) Init() tea.Cmd {
 	return tea.Batch(
 		tea.RequestImageSupport,
 		tea.RequestForegroundColor,
+		tea.RequestBackgroundColor,
 		a.fetchStateCmd(),
 		a.fetchBrowseCmd(tabRecentlyAdded),
 		tickCmd(),
@@ -266,8 +267,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.icons.native = msg.Protocol != tea.ImageProtocolHalfBlocks && msg.Protocol != tea.ImageProtocolAuto
 		return a, nil
 	case tea.ForegroundColorMsg:
-		a.icons.ink = msg.Color
+		a.theme.foreground = msg.Color
+		a.theme.updateProgressColors()
 		a.icons.cache = nil
+		return a, nil
+	case tea.BackgroundColorMsg:
+		a.theme.background = msg.Color
+		a.theme.updateProgressColors()
 		return a, nil
 	case tea.WindowSizeMsg:
 		wasSplit := split(a.body())
