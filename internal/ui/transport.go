@@ -57,8 +57,8 @@ func (b button) render(ink color.Color) *image.NRGBA {
 				mark = true
 			}
 			if b.focused {
-				// Invert inside a rounded focus plate.
-				mark = !mark && math.Hypot(max(math.Abs(x)-17, 0), max(math.Abs(y)-6, 0)) <= 4
+				// Keep the horizontal inset and fill the full row.
+				mark = !mark && math.Abs(x) <= 21
 			}
 			if mark {
 				img.SetNRGBA(i, j, c)
