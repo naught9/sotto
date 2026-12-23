@@ -31,7 +31,7 @@ func (a *App) renderBrowse(f *frame, r rect) {
 	if r.h >= 7 {
 		miniH := 2
 		if r.h >= 11 {
-			miniH = 3
+			miniH = 4
 		}
 		a.miniPlayer(f, rect{r.x, r.y + r.h - miniH, r.w, miniH})
 		r.h -= miniH
@@ -212,13 +212,16 @@ func (a *App) tabs(f *frame, r rect) {
 
 func (a *App) miniPlayer(f *frame, r rect) {
 	t := a.theme
-	if r.h == 3 && r.w >= 32 && a.state.Track != nil {
+	if r.h == 4 && r.w >= 32 && a.state.Track != nil {
 		a.cover(f, rect{r.x, r.y + 1, 4, 2})
 		f.hit(rect{r.x, r.y + 1, 4, 2}, clickMode, int(viewListening))
 		r.x += 6
 		r.w -= 6
 	}
-	y := r.y + r.h - 2
+	y := r.y
+	if r.h == 4 {
+		y++ // Leave a row between the library and the mini player.
+	}
 	title := "Nothing playing"
 	if tr := a.state.Track; tr != nil {
 		title = t.Bold.Render(clean(tr.Title))
@@ -233,5 +236,5 @@ func (a *App) miniPlayer(f *frame, r rect) {
 		f.put(r.x, y, truncate(title, r.w))
 	}
 	f.hit(rect{r.x, y, max(0, r.w-9), 1}, clickMode, int(viewListening))
-	a.timeline(f, rect{r.x, y + 1, r.w, 1})
+	a.timeline(f, rect{r.x, r.y + r.h - 1, r.w, 1})
 }

@@ -10,7 +10,7 @@ Sotto fits in a split pane or a full terminal window. It uses your terminal's co
 
 ## Views
 
-1. **Listen** (`1`) — Album art, track details, a full-width progress bar and transport controls. Click anywhere on the bar, including the elapsed / total time, to seek. The queue is one text-only list with the current song pinned above the upcoming tracks. In a narrow pane, press `u` to switch between the player and queue.
+1. **Listen** (`1`) — Album art, track details, an inset progress bar and transport controls. Click anywhere on the bar, including the elapsed / total time, to seek. The queue is one text-only list with the current song pinned above the upcoming tracks. In a narrow pane, press `u` to switch between the player and queue.
 2. **Browse** (`2`) — Recent, Artists, Albums, Playlists and Search. Enter opens a collection or plays a track. Click the mini player's title to return to Listen, or click its timeline to seek without leaving Browse.
 
 ### Finding an album

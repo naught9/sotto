@@ -52,10 +52,9 @@ func (a *App) cover(f *frame, r rect) {
 
 // Includes the space between the sleeve and the title.
 func playerRows(height int) int {
-	if height >= 18 {
-		return 6
-	}
-	return 5
+	// Spend the next two rows on breathing room around the bar once
+	// the cover is at least five rows tall.
+	return 5 + min(2, max(0, height-10))
 }
 
 func (a *App) player(f *frame, r rect) {
@@ -73,7 +72,7 @@ func (a *App) player(f *frame, r rect) {
 		r.y += artH + 1
 		r.h = rows - 1
 	}
-	y := r.y + max(0, (r.h-5)/2)
+	y := r.y + max(0, (r.h-6)/2)
 	title, sub, quality := "Nothing playing", "2 Browse your library", ""
 	if tr := a.state.Track; tr != nil {
 		title = clean(tr.Title)
@@ -100,6 +99,9 @@ func (a *App) player(f *frame, r rect) {
 	if r.h >= 3 {
 		a.timeline(f, rect{r.x, y, r.w, 1})
 		y++
+		if r.h >= 6 {
+			y++
+		}
 	}
 	a.controls(f, rect{r.x, y, r.w, 1}, false)
 }
@@ -108,6 +110,10 @@ func (a *App) timeline(f *frame, r rect) {
 	if r.w <= 0 {
 		return
 	}
+	// Inset the visible bar and its seek target together.
+	inset := min(2, max(0, (r.w-20)/4))
+	r.x += inset
+	r.w -= 2 * inset
 	total := "-:--"
 	pos := a.state.Position
 	if a.state.Duration > 0 {
